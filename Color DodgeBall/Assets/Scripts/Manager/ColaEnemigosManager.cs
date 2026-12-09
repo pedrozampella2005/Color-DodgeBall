@@ -37,19 +37,24 @@ public class ColaEnemigosManager : MonoBehaviour
     [SerializeField] private bool usarSpawnAleatorio = false;
     [SerializeField] private bool usarObjetivoAleatorio = false;
 
-    private ColaEnemigosTF colaEnemigos;//cola
+    private ColaEnemigosTDA colaEnemigos;
     private Coroutine rutinaSpawn;
+    private TimerManager timer;
+    private LevelConfig configuracion;
+    private int maxCantidad;
     private int indiceSpawnActual = 0;
     private int indiceObjetivoActual = 0;
 
     void Start()
     {
+        timer = FindAnyObjectByType<TimerManager>();
         CargarNivel(nivelActual);
         rutinaSpawn = StartCoroutine(ProcesarCola());
     }
 
     public void CargarNivel(int numeroNivel)
     {
+        colaEnemigos = null;
         if (niveles == null || niveles.Count == 0)
         {
             Debug.LogWarning("No hay niveles configurados.");
@@ -62,36 +67,42 @@ public class ColaEnemigosManager : MonoBehaviour
             return;
         }
 
-        colaEnemigos = new ColaEnemigosTF();//crea cola 
-        colaEnemigos.InicializarCola(Mathf.Max(1, CalcularCapacidadNivel(numeroNivel)));//la inicializa 
-
-        LevelConfig config = niveles[numeroNivel - 1];
-
-        for (int i = 0; i < config.enemigos.Count; i++)
+        configuracion = niveles[numeroNivel - 1];
+        if (configuracion == null || configuracion.enemigos == null) return;
+        int total = 0;
+        maxCantidad = 0;
+        foreach (EnemyLevelEntry entry in configuracion.enemigos)
         {
-            EnemyLevelEntry entry = config.enemigos[i];
-
-            if (entry.enemyPrefab != null && entry.cantidad > 0)
-            {
-                for (int j = 0; j < entry.cantidad; j++)
-                {
-                    colaEnemigos.Acolar(entry.enemyPrefab);
-                }
-            }
+            if (entry == null || entry.enemyPrefab == null || entry.cantidad <= 0) continue;
+            total += entry.cantidad;
+            maxCantidad = Mathf.Max(maxCantidad, entry.cantidad);
         }
 
-        Debug.Log("Nivel cargado: " + config.nombreNivel + " | Enemigos en cola: " + colaEnemigos.Cantidad());
+        colaEnemigos = new ColaEnemigosTF();
+        colaEnemigos.InicializarCola(total);
+        LlenarCola();
     }
 
-    //se conecta la cola con la esena 
+    private void LlenarCola()
+    {
+        // Cada vuelta agrega un enemigo de cada color que todavía tiene cupo.
+        for (int vuelta = 0; vuelta < maxCantidad; vuelta++)
+        {
+            foreach (EnemyLevelEntry entry in configuracion.enemigos)
+            {
+                if (entry != null && entry.enemyPrefab != null && vuelta < entry.cantidad)
+                    colaEnemigos.Acolar(entry.enemyPrefab);
+            }
+        }
+    }
+
+
     IEnumerator ProcesarCola()
     {
-        while (colaEnemigos != null && !colaEnemigos.ColaVacia())
+        var intervalo = new WaitForSeconds(tiempoEntreEnemigos);
+        while (colaEnemigos != null && !colaEnemigos.ColaVacia() && (timer == null || !timer.NivelTerminado))
         {
             GameObject enemigoPrefab = colaEnemigos.Primero();
-
-            
-
             Transform spawnElegido = ObtenerSpawn();
             Transform objetivoElegido = ObtenerObjetivo();
 
@@ -104,17 +115,18 @@ public class ColaEnemigosManager : MonoBehaviour
             GameObject enemigoInstanciado = Instantiate(enemigoPrefab, spawnElegido.position, Quaternion.identity);
 
             Enemy enemy = enemigoInstanciado.GetComponent<Enemy>();
-            if (enemy != null && objetivoElegido != null)
+            if (enemy != null)
             {
-                enemy.SetTarget(objetivoElegido);
+                enemy.SetTimer(timer);
+                if (objetivoElegido != null) enemy.SetTarget(objetivoElegido);
             }
 
             colaEnemigos.Desacolar();
 
-            yield return new WaitForSeconds(tiempoEntreEnemigos);
+            yield return intervalo;
+            if (colaEnemigos != null && colaEnemigos.ColaVacia() && (timer == null || !timer.NivelTerminado))
+                LlenarCola();
         }
-
-        Debug.Log("La cola de enemigos quedo vacia.");
     }
 
     private Transform ObtenerSpawn()
@@ -173,32 +185,6 @@ public class ColaEnemigosManager : MonoBehaviour
         }
 
         return objetivo;
-    }
-
-    private int CalcularCapacidadNivel(int numeroNivel)
-    {
-        if (niveles == null || niveles.Count == 0)
-        {
-            return 1;
-        }
-
-        if (numeroNivel < 1 || numeroNivel > niveles.Count)
-        {
-            return 1;
-        }
-
-        int total = 0;
-        LevelConfig config = niveles[numeroNivel - 1];
-
-        for (int i = 0; i < config.enemigos.Count; i++)
-        {
-            if (config.enemigos[i] != null && config.enemigos[i].cantidad > 0)
-            {
-                total += config.enemigos[i].cantidad;
-            }
-        }
-
-        return Mathf.Max(1, total);
     }
 
     public void ReiniciarNivel()

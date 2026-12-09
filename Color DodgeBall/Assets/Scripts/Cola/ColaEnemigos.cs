@@ -1,5 +1,5 @@
 using UnityEngine;
-//La interfaz
+
 public interface ColaEnemigosTDA
 {
     void InicializarCola(int capacidad);
@@ -12,66 +12,39 @@ public interface ColaEnemigosTDA
 
 public class ColaEnemigosTF : ColaEnemigosTDA
 {
-    private GameObject[] a; // es el arreglo donde se gusrda los enemigos
-    private int indice;
+    private GameObject[] elementos;
+    private int frente;
+    private int cantidad;
 
     public void InicializarCola(int capacidad)
     {
-        if (capacidad < 1)
-        {
-            capacidad = 1;
-        }
-
-        a = new GameObject[capacidad];//se crea una cola para cierta cantidad de enemigos y arranca con 0
-        indice = 0;
+        elementos = new GameObject[Mathf.Max(1, capacidad)];
+        frente = 0;
+        cantidad = 0;
     }
 
-    //Aca entra los enemigos 
     public void Acolar(GameObject x)
     {
-        if (indice >= a.Length)
+        if (elementos == null || cantidad == elementos.Length)
         {
-            Debug.LogWarning("La cola de enemigos esta llena.");
+            Debug.LogWarning("La cola de enemigos no tiene espacio.");
             return;
         }
 
-        for (int i = indice - 1; i >= 0; i--)
-        {
-            a[i + 1] = a[i];
-        }
-
-        a[0] = x;//Entra el enemigo
-        indice++;//cantidad
+        // El arreglo circular reutiliza las posiciones liberadas al desacolar.
+        elementos[(frente + cantidad) % elementos.Length] = x;
+        cantidad++;
     }
 
-    //sale enemigo de la cola
     public void Desacolar()
     {
-        if (!ColaVacia())
-        {
-            a[indice - 1] = null;
-            indice--;
-        }
+        if (ColaVacia()) return;
+        elementos[frente] = null;
+        frente = (frente + 1) % elementos.Length;
+        cantidad--;
     }
 
-    public bool ColaVacia()
-    {
-        return indice == 0;
-    }
-
-    //Sabe cual va a salir primero
-    public GameObject Primero()
-    {
-        if (!ColaVacia())
-        {
-            return a[indice - 1];//mueve el mas viejo elemento a la derecha para q salga el primero 
-        }
-
-        return null;
-    }
-
-    public int Cantidad()
-    {
-        return indice;
-    }
+    public bool ColaVacia() => cantidad == 0;
+    public GameObject Primero() => ColaVacia() ? null : elementos[frente];
+    public int Cantidad() => cantidad;
 }

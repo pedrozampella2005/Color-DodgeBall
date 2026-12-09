@@ -1,86 +1,57 @@
 using UnityEngine;
 
-public enum EnemyColor
-{
-    Blue,
-    Orange,
-    Red
-}
+public enum EnemyColor { Blue, Orange, Red }
 
+[RequireComponent(typeof(Rigidbody2D))]
 public class Enemy : MonoBehaviour
 {
     [SerializeField] private float speed = 3f;
     [SerializeField] private EnemyColor color;
 
-    private Rigidbody2D rb;
+    private static readonly string[] BallTags = { "Blue", "Orange", "Red" };
+    private Rigidbody2D body;
     private Transform targetPoint;
-    private bool reachedTarget = false;
     private TimerManager timerManager;
+    public bool IsResolved { get; private set; }
 
-    void Start()
+    private void Awake()
     {
-        rb = GetComponent<Rigidbody2D>();
-        timerManager = FindAnyObjectByType<TimerManager>();
+        body = GetComponent<Rigidbody2D>();
     }
 
-    void FixedUpdate()
+    private void Start()
     {
-        if (targetPoint == null || reachedTarget)
+        if (timerManager == null) timerManager = FindAnyObjectByType<TimerManager>();
+    }
+
+    public void SetTarget(Transform target) => targetPoint = target;
+    public void SetTimer(TimerManager timer) => timerManager = timer;
+
+    private void FixedUpdate()
+    {
+        if (IsResolved || targetPoint == null)
         {
-            if (rb != null)
-            {
-                rb.linearVelocity = Vector2.zero;
-            }
+            body.linearVelocity = Vector2.zero;
             return;
         }
 
-        Vector2 direction = ((Vector2)targetPoint.position - rb.position).normalized;
-        rb.linearVelocity = direction * speed;
-
-        float distance = Vector2.Distance(rb.position, targetPoint.position);
-
-        if (distance < 0.15f)
-        {
-            reachedTarget = true;
-            rb.linearVelocity = Vector2.zero;
-        }
+        Vector2 delta = (Vector2)targetPoint.position - body.position;
+        body.linearVelocity = Vector2.ClampMagnitude(delta / Time.fixedDeltaTime, speed);
     }
 
-    private void OnTriggerEnter2D(Collider2D collision)
+    public bool TryHit(Ball ball)
     {
-        if (collision.gameObject.CompareTag("Blue") && color == EnemyColor.Blue)
-        {
-            RegistrarKillYDestruir();
-        }
-
-        if (collision.gameObject.CompareTag("Orange") && color == EnemyColor.Orange)
-        {
-            RegistrarKillYDestruir();
-        }
-
-        if (collision.gameObject.CompareTag("Red") && color == EnemyColor.Red)
-        {
-            RegistrarKillYDestruir();
-        }
-
-        if (collision.gameObject.CompareTag("DeadPoint"))
-        {
-            Destroy(gameObject);
-        }
-    }
-
-    private void RegistrarKillYDestruir()
-    {
-        if (timerManager != null)
-        {
-            timerManager.RegisterKill();
-        }
-
+        if (IsResolved || !ball.CompareTag(BallTags[(int)color])) return false;
+        IsResolved = true;
+        if (timerManager != null) timerManager.RegisterKill();
         Destroy(gameObject);
+        return true;
     }
 
-    public void SetTarget(Transform newTarget)
+    private void OnTriggerEnter2D(Collider2D other)
     {
-        targetPoint = newTarget;
+        if (IsResolved || !other.CompareTag("DeadPoint")) return;
+        IsResolved = true;
+        Destroy(gameObject);
     }
 }

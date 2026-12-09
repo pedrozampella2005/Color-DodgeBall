@@ -1,9 +1,8 @@
-using System.Collections;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
+[RequireComponent(typeof(Rigidbody2D), typeof(PlayerInput))]
 public class Player : MonoBehaviour
 {
     [SerializeField] private float speed = 5f;
@@ -11,222 +10,145 @@ public class Player : MonoBehaviour
     [SerializeField] private GameObject blueBallPrefab;
     [SerializeField] private GameObject redBallPrefab;
     [SerializeField] private GameObject orangeBallPrefab;
-    [SerializeField] private BoxCollider2D boundary;
-
-
-
     [SerializeField] private Transform stackPanel;
     [SerializeField] private GameObject ballIcon;
-
     [SerializeField] private UIAnimator animatorUI;
-    private BallStack ballStack;
-    private Rigidbody2D rb;
+
+    private const int Capacity = 6;
+    private const float ScrollSequenceWindow = 0.25f;
+
+    private readonly BallStack ballStack = new BallStack();
+    private readonly Image[] icons = new Image[Capacity];
+    private readonly Coroutine[] iconAnimations = new Coroutine[Capacity];
+    private readonly Sprite[] sprites = new Sprite[3];
+    private GameObject[] prefabs;
+    private Rigidbody2D body;
+    private InputAction move;
+    private InputAction scroll;
     private Vector2 movementInput;
-    private Camera cam;
-    private bool isOnCulldown = false;
-    private bool touchingFloor = false;
+    private Vector2 lastAim = Vector2.down;
+    private float nextThrow;
+    private int wheelColor;
+    private float lastScroll = float.NegativeInfinity;
 
+    private void Awake()
+    {
+        CourtAudio.Attach(gameObject);
+        body = GetComponent<Rigidbody2D>();
+        playerInput = GetComponent<PlayerInput>();
+        prefabs = new[] { blueBallPrefab, orangeBallPrefab, redBallPrefab };
+        ballStack.Init(Capacity);
 
-    private float scrollCooldown = 0.1f;
-private float lastScrollTime = 0f;
-    private int ticksCount = 0;
-private GameObject[] ballPrefabs; // array de prefabs
-private Color[] ballColors;       // array de colores
+        for (int i = 0; i < prefabs.Length; i++)
+            if (prefabs[i] != null && prefabs[i].TryGetComponent(out SpriteRenderer renderer))
+                sprites[i] = renderer.sprite;
 
-void Start()
-{
-    animatorUI = FindAnyObjectByType<UIAnimator>();
-    rb = GetComponent<Rigidbody2D>();
-    playerInput = GetComponent<PlayerInput>();
-    cam = Camera.main;
-    ballStack = new BallStack();
-    ballStack.Init(1000);
+        if (stackPanel != null && ballIcon != null)
+        {
+            for (int i = 0; i < Capacity; i++)
+            {
+                var slot = Instantiate(ballIcon, stackPanel);
+                icons[i] = slot.GetComponent<Image>();
+                slot.SetActive(false);
+            }
+        }
+    }
 
-    // Inicializar arrays
-    ballPrefabs = new GameObject[] { blueBallPrefab, orangeBallPrefab, redBallPrefab };
-    ballColors = new Color[] { Color.blue, Color.orange, Color.red };
+    private void Start()
+    {
+        move = playerInput.actions.FindAction("Player/Move", true);
+        scroll = playerInput.actions.FindAction("Player/Scroll", true);
+        scroll.performed += OnScroll;
+        LoadBall(0);
+    }
 
-    // Suscribirse al evento Scroll
-    playerInput.actions["Scroll"].performed += OnScroll;
-}
+    private void OnEnable()
+    {
+        if (scroll != null) scroll.performed += OnScroll;
+    }
 
     private void OnDisable()
     {
-        playerInput.actions["Scroll"].performed -= OnScroll;
+        if (scroll != null) scroll.performed -= OnScroll;
+        movementInput = Vector2.zero;
+        if (body != null) body.linearVelocity = Vector2.zero;
     }
 
+    private void Update()
+    {
+        if (CourtPause.GameplayInputBlocked)
+        {
+            movementInput = Vector2.zero;
+            return;
+        }
+        movementInput = Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f);
+        if (movementInput.sqrMagnitude > 0.001f) lastAim = movementInput.normalized;
+    }
 
+    private void FixedUpdate()
+    {
+        // Las cuatro paredes físicas de la cancha limitan al jugador con su collider completo.
+        body.linearVelocity = movementInput * speed;
+    }
 
     private void OnScroll(InputAction.CallbackContext ctx)
     {
-        int scrollTick = (int)Mathf.Sign(ctx.ReadValue<Vector2>().y);
-
-        if (scrollTick > 0)
-            {
-            if (Time.time - lastScrollTime > scrollCooldown) 
-            {
-
-                ticksCount = 0;
-            
-            }
-                // aumentar el contador
-            ticksCount++;
-            lastScrollTime = Time.time;
-
-
-            if (ticksCount == 1)
-                {
-                    
-                    ballStack.Push(blueBallPrefab);
-                    AddIconToUI(Color.blue);
-                    
-                }
-
-
-                else if (ticksCount == 2)
-                {
-                    ballStack.Push(orangeBallPrefab);
-                AddIconToUI(Color.orange);
-                  
-                }
-                else if (ticksCount == 3)
-                {
-                    ballStack.Push(redBallPrefab);
-                    AddIconToUI(Color.red);
-                    ticksCount = 0; // reinicio después de rojo
-                }
-            }
-        
-
-            
-        
+        if (ctx.ReadValue<Vector2>().y <= 0f || CourtPause.GameplayInputBlocked) return;
+        if (Time.time - lastScroll > ScrollSequenceWindow) wheelColor = 0;
+        lastScroll = Time.time;
+        LoadBall(wheelColor);
+        wheelColor = (wheelColor + 1) % prefabs.Length;
     }
 
-
-
-
-
-
-    void Update()
+    public void PushBlueBall(InputAction.CallbackContext ctx)
     {
-        movementInput = playerInput.actions["Move"].ReadValue<Vector2>();
-
-      
-        
-
+        if (ctx.performed) LoadBall(0);
     }
 
-    void FixedUpdate()
+    public void PushOrangeBall(InputAction.CallbackContext ctx)
     {
-        rb.linearVelocity = movementInput.normalized * speed;
-
-        Vector3 pos = transform.position;
-        Bounds bounds = boundary.bounds;
-
-        pos.x = Mathf.Clamp(pos.x, bounds.min.x, bounds.max.x);
-        pos.y = Mathf.Clamp(pos.y, bounds.min.y, bounds.max.y);
-
-        transform.position = pos;
+        if (ctx.performed) LoadBall(1);
     }
 
-
-    private void OnCollisionEnter2D(Collision2D collision)
+    public void PushRedBall(InputAction.CallbackContext ctx)
     {
-        if (collision.gameObject.CompareTag("Floor"))
-        {
-            touchingFloor = true;
-            Debug.Log("Colision con : " + collision.gameObject.name);   
-        }
+        if (ctx.performed) LoadBall(2);
     }
 
+    private void LoadBall(int color)
+    {
+        if (!isActiveAndEnabled || CourtPause.GameplayInputBlocked || !ballStack.Push(prefabs[color])) return;
 
-
-
-
-
-
-
-
-
+        int slot = ballStack.Count - 1;
+        Image icon = icons[slot];
+        if (icon == null) return;
+        icon.sprite = sprites[color];
+        icon.preserveAspect = true;
+        icon.color = Color.white;
+        icon.gameObject.SetActive(true);
+        if (animatorUI != null)
+            iconAnimations[slot] = StartCoroutine(animatorUI.Appear(icon.gameObject, 0.12f));
+    }
 
     public void PopBall(InputAction.CallbackContext ctx)
     {
+        if (!isActiveAndEnabled || !ctx.performed || CourtPause.GameplayInputBlocked || Time.time < nextThrow) return;
+        GameObject prefab = ballStack.Pop();
+        if (prefab == null) return;
 
-        if (ctx.performed && !isOnCulldown)
+        Vector2 input = move != null ? move.ReadValue<Vector2>() : movementInput;
+        if (input.sqrMagnitude > 0.001f) lastAim = input.normalized;
+        Ball shot = Instantiate(prefab, body.position, Quaternion.identity).GetComponent<Ball>();
+        shot.Launch(lastAim);
+        nextThrow = Time.time + shot.culldownTime;
+        CourtAudio.Throw();
+
+        int slot = ballStack.Count;
+        if (iconAnimations[slot] != null)
         {
-            GameObject ball = ballStack.Pop();
-            if (ball != null)
-            {
-                GameObject ballInstance = Instantiate(ball, transform.position, Quaternion.identity);
-                
-
-                Debug.Log("Pelota lanzada: " + ball.name);
-
-                Ball ballComponent = ballInstance.GetComponent<Ball>();
-                
-
-                
-
-                if (ballComponent != null)
-                {
-                    StartCoroutine(CullDown(ballComponent.culldownTime));
-                    RemoveIconFromUI();
-                }
-
-                Rigidbody2D ballRb = ballInstance.GetComponent<Rigidbody2D>();
-
-                if(ballRb != null)
-                {
-                    Vector2 direction = movementInput.normalized;
-                    if (direction == Vector2.zero)
-                    {
-                        direction = transform.right;
-                    }
-
-                    else
-                    {
-                        direction = movementInput.normalized;
-                    }
-                    
-                
-                    ballRb.AddForce(direction * ballComponent.speed, ForceMode2D.Impulse);
-
-
-
-                }
-            }
+            StopCoroutine(iconAnimations[slot]);
+            iconAnimations[slot] = null;
         }
-
-
-    }
-
-
-    private IEnumerator CullDown(float time)
-    {
-        isOnCulldown = true;
-        yield return new WaitForSeconds(time);
-        isOnCulldown = false;
-    }
-
-
-
-    private void AddIconToUI(Color color)
-    {
-        GameObject icon = Instantiate(ballIcon, stackPanel);
-        icon.GetComponent<Image>().color = color;
-
-
-        StartCoroutine(animatorUI.Appear(icon, 0.4f));
-    }
-
-
-    private void RemoveIconFromUI()
-    {
-        if(stackPanel.childCount > 0)
-        {
-            GameObject last = stackPanel.GetChild(stackPanel.childCount - 1).gameObject;
-            StartCoroutine(animatorUI.Disappear(last, 0.4f));
-        }
-
+        if (icons[slot] != null) icons[slot].gameObject.SetActive(false);
     }
 }

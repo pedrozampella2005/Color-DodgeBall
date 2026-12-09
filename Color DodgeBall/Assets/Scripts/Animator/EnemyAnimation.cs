@@ -19,6 +19,7 @@ public class EnemyAnimation : MonoBehaviour
     [SerializeField] private float movementThreshold = 0.05f;
 
     private string currentAnimation;
+    private bool holdingIdlePose;
 
     void Reset()
     {
@@ -54,10 +55,21 @@ public class EnemyAnimation : MonoBehaviour
 
         Vector2 velocity = rb.linearVelocity;
 
-        // Como el enemigo no tiene idle, si no se mueve no cambiamos animación
+        // Los slimes no tienen clip de reposo. Conservamos la pose mientras esperan.
         if (velocity.sqrMagnitude <= movementThreshold * movementThreshold)
         {
+            if (!holdingIdlePose)
+            {
+                animator.speed = 0f;
+                holdingIdlePose = true;
+            }
             return;
+        }
+
+        if (holdingIdlePose)
+        {
+            animator.speed = 1f;
+            holdingIdlePose = false;
         }
 
         // Si se mueve más en X que en Y, usamos izquierda/derecha
@@ -103,7 +115,7 @@ public class EnemyAnimation : MonoBehaviour
 
     private void SetFlip(bool value)
     {
-        if (spriteRenderer != null)
+        if (spriteRenderer != null && spriteRenderer.flipX != value)
         {
             spriteRenderer.flipX = value;
         }

@@ -1,120 +1,77 @@
-using UnityEngine;
-
 using System.Collections.Generic;
 using UnityEngine;
 
 public static class GameFlowData
 {
     public static string lastLevelSceneName = "";
-
     public static string nombreJugadorActual = "Jugador";
+    public static List<ResultadoNivel> resultadosSesion = new List<ResultadoNivel>();
+    public static ArbolTiemposABB arbolTiempos = new ArbolTiemposABB();
 
-    public static List<ResultadoNivel> resultadosSesion;
-    public static ArbolTiemposABB arbolTiempos;
-
-    private static float tiempoPartidaActual = 0f;
-    private static float tiempoRestantePartidaActual = 0f;
-    private static int enemigosEliminadosPartidaActual = 0;
-    private static int puntajePartidaActual = 0;
-
-    static GameFlowData()
+    private struct Totales
     {
-        InicializarRanking();
-        ResetSession();
+        public float tiempoUsado;
+        public float tiempoRestante;
+        public int bajas;
+        public int puntos;
     }
 
-    private static void InicializarRanking()
-    {
-        if (resultadosSesion == null)
-        {
-            resultadosSesion = new List<ResultadoNivel>();
-        }
-
-        if (arbolTiempos == null)
-        {
-            arbolTiempos = new ArbolTiemposABB();
-            arbolTiempos.InicializarArbol();
-        }
-    }
+    private static Totales partida;
+    private static Totales alEntrarAlNivel;
+    private static bool nivelRegistrado;
+    private static bool resultadoRegistrado;
 
     public static void SetNombreJugador(string nombre)
     {
-        if (string.IsNullOrWhiteSpace(nombre))
-        {
-            nombreJugadorActual = "Jugador";
-        }
-        else
-        {
-            nombreJugadorActual = nombre;
-        }
+        nombreJugadorActual = string.IsNullOrWhiteSpace(nombre) ? "Jugador" : nombre.Trim();
     }
 
     public static void ResetSession()
     {
-        InicializarRanking();
-
         lastLevelSceneName = "";
+        partida = default;
+        alEntrarAlNivel = default;
+        nivelRegistrado = false;
+        resultadoRegistrado = false;
+    }
 
-        tiempoPartidaActual = 0f;
-        tiempoRestantePartidaActual = 0f;
-        enemigosEliminadosPartidaActual = 0;
-        puntajePartidaActual = 0;
+    public static void IniciarNivel(string nombreEscena)
+    {
+        // Repetir un nivel recupera lo ganado antes de entrar a esa cancha.
+        if (lastLevelSceneName == nombreEscena)
+            partida = alEntrarAlNivel;
+        else
+            alEntrarAlNivel = partida;
+
+        lastLevelSceneName = nombreEscena;
+        nivelRegistrado = false;
+        resultadoRegistrado = false;
     }
 
     public static void RegistrarNivelCompletado(float tiempoUsado, float tiempoRestante, int enemigosEliminados)
     {
-        tiempoPartidaActual += tiempoUsado;
-        tiempoRestantePartidaActual += tiempoRestante;
-        enemigosEliminadosPartidaActual += enemigosEliminados;
-
-        int puntajeNivel = enemigosEliminados * 100 + Mathf.RoundToInt(tiempoRestante);
-        puntajePartidaActual += puntajeNivel;
+        if (nivelRegistrado) return;
+        nivelRegistrado = true;
+        partida.tiempoUsado += tiempoUsado;
+        partida.tiempoRestante += tiempoRestante;
+        partida.bajas += enemigosEliminados;
+        partida.puntos += enemigosEliminados * 100 + Mathf.RoundToInt(tiempoRestante);
     }
 
     public static void RegistrarResultadoFinal(int nivel, string nombreEscena)
     {
-        ResultadoNivel resultado = new ResultadoNivel(
-            nombreJugadorActual,
-            nivel,
-            nombreEscena,
-            tiempoPartidaActual,
-            tiempoRestantePartidaActual,
-            enemigosEliminadosPartidaActual,
-            puntajePartidaActual
-        );
-
+        if (!nivelRegistrado || resultadoRegistrado) return;
+        resultadoRegistrado = true;
+        var resultado = new ResultadoNivel(nombreJugadorActual, nivel, nombreEscena,
+            partida.tiempoUsado, partida.tiempoRestante, partida.bajas, partida.puntos);
         resultadosSesion.Add(resultado);
         arbolTiempos.Agregar(resultado);
     }
 
     public static void BorrarRanking()
     {
-        resultadosSesion = new List<ResultadoNivel>();
-
-        arbolTiempos = new ArbolTiemposABB();
+        resultadosSesion.Clear();
         arbolTiempos.InicializarArbol();
-
         ResetSession();
     }
 }
-
-
-
-
-
-//[System.Serializable]
-//public class ResultadoNivel
-//{
-//    public int nivel;
-//    public string nombreEscena;
-//    public float tiempoCompletado;
-//    public int enemigosEliminados;
-
-//    public ResultadoNivel(int nivel, string nombreEscena, float tiempoCompletado, int enemigosEliminados)
-//    {
-//        this.nivel = nivel;
-//        this.nombreEscena = nombreEscena;
-//        this.tiempoCompletado = tiempoCompletado;
-//        this.enemigosEliminados = enemigosEliminados;
-//    }
-//}

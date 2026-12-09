@@ -88,30 +88,30 @@
                 },
                 {
                     "name": "PushBlueBall",
-                    "type": "Value",
+                    "type": "Button",
                     "id": "4529104b-7031-4fa0-92d2-160c65cee7ef",
-                    "expectedControlType": "Vector2",
+                    "expectedControlType": "Button",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": true
+                    "initialStateCheck": false
                 },
                 {
                     "name": "PushOrangeBall",
-                    "type": "Value",
+                    "type": "Button",
                     "id": "5813919e-5ae1-4f4c-bc38-247afaceb3b9",
-                    "expectedControlType": "Vector2",
+                    "expectedControlType": "Button",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": true
+                    "initialStateCheck": false
                 },
                 {
                     "name": "PushRedBall",
-                    "type": "Value",
+                    "type": "Button",
                     "id": "940e7546-0026-4199-b429-8db739e359a6",
-                    "expectedControlType": "Vector2",
+                    "expectedControlType": "Button",
                     "processors": "",
                     "interactions": "",
-                    "initialStateCheck": true
+                    "initialStateCheck": false
                 },
                 {
                     "name": "PopBall",
@@ -521,10 +521,21 @@
                 {
                     "name": "",
                     "id": "d193fc90-5be6-4804-bdcb-2a1d13fdb844",
-                    "path": "<Mouse>/scroll",
+                    "path": "<Keyboard>/1",
                     "interactions": "",
                     "processors": "",
-                    "groups": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "PushBlueBall",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "f153d775-314e-4a18-8da9-9dce01fc9441",
+                    "path": "<Keyboard>/numpad1",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
                     "action": "PushBlueBall",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -532,10 +543,21 @@
                 {
                     "name": "",
                     "id": "a40cefbb-31d4-4704-b5e9-a46aefeeab88",
-                    "path": "<Mouse>/scroll",
+                    "path": "<Keyboard>/2",
                     "interactions": "",
                     "processors": "",
-                    "groups": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "PushOrangeBall",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "ff47d2db-9e39-4469-9738-f9098133b54d",
+                    "path": "<Keyboard>/numpad2",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
                     "action": "PushOrangeBall",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -543,10 +565,21 @@
                 {
                     "name": "",
                     "id": "be98317a-81aa-48f5-8491-65c35de54638",
-                    "path": "<Mouse>/scroll",
+                    "path": "<Keyboard>/3",
                     "interactions": "",
                     "processors": "",
-                    "groups": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "PushRedBall",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "ab11b017-9a6d-45cc-b4fc-048e91962549",
+                    "path": "<Keyboard>/numpad3",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
                     "action": "PushRedBall",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -557,7 +590,7 @@
                     "path": "<Mouse>/leftButton",
                     "interactions": "",
                     "processors": "",
-                    "groups": "",
+                    "groups": "Keyboard&Mouse",
                     "action": "PopBall",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -568,7 +601,7 @@
                     "path": "<Mouse>/scroll",
                     "interactions": "",
                     "processors": "",
-                    "groups": "",
+                    "groups": "Keyboard&Mouse",
                     "action": "Scroll",
                     "isComposite": false,
                     "isPartOfComposite": false

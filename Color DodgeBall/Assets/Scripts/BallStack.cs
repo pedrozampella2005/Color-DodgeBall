@@ -1,62 +1,33 @@
 using UnityEngine;
-using System.Collections.Generic;
+
 public class BallStack
 {
-
-    //Arreglo donde se guardan las pelotas
-    GameObject[] balls;
-
-    //Cantidad de pelotas en la pila
-
-    int ballsCount;
-
-    int index;
-
+    private GameObject[] balls;
+    public int Count { get; private set; }
 
     public void Init(int quantity)
     {
-        ballsCount = quantity;
-        balls = new GameObject[quantity];
-        index = 0;
+        balls = new GameObject[Mathf.Max(0, quantity)];
+        Count = 0;
     }
 
-
-   public bool Push(GameObject ballPrefab)
+    public bool Push(GameObject ballPrefab)
     {
-        if (!FullStack())
-        {
-            balls[index] = ballPrefab;
-            index++;
-            return true;
-
-        }
-
-        return false;
-     
+        if (ballPrefab == null || FullStack()) return false;
+        balls[Count++] = ballPrefab;
+        return true;
     }
 
-
-   public GameObject Pop()
+    public GameObject Pop()
     {
-        if (!EmptyStack())
-        {
-            index--;                  // Reducimos el índice
-            return balls[index];      // Devolvemos el último elemento
-        }
-        return null;
+        if (EmptyStack()) return null;
+
+        int top = --Count;
+        GameObject ball = balls[top];
+        balls[top] = null;
+        return ball;
     }
 
-
-    public bool FullStack()
-    {
-        return index == ballsCount;
-    }
-
-
-    public bool EmptyStack()
-    {
-        return index == 0;
-    }
-
-
+    public bool FullStack() => balls == null || Count >= balls.Length;
+    public bool EmptyStack() => Count == 0;
 }

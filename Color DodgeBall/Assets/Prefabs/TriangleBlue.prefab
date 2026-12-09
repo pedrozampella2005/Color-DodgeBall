@@ -219,7 +219,7 @@ MonoBehaviour:
   spriteRenderer: {fileID: 8248701028806294632}
   moveDown: Move Enemy Blue
   moveRight: Move Right Enemy Blue
-  moveUp: Move Up Enemy
+  moveUp: Move Up Enemy Blue
   useRightAnimationForLeft: 1
   movementThreshold: 0.05
 --- !u!58 &180004074737529523

@@ -1,95 +1,47 @@
 using System.Collections.Generic;
-using TMPro;
-using UnityEngine;
-
-using System.Collections.Generic;
+using System.Text;
 using TMPro;
 using UnityEngine;
 
 public class ResultadosSesionUI : MonoBehaviour
 {
-    [Header("UI")]
     [SerializeField] private TextMeshProUGUI abbText;
     [SerializeField] private TextMeshProUGUI quickSortText;
+    [SerializeField, Min(1)] private int cantidadMaxima = 5;
 
-    [Header("Cantidad a mostrar")]
-    [SerializeField] private int cantidadMaxima = 5;
-
-    void Start()
+    private void Start()
     {
-        MostrarMejoresTiempos();
-        MostrarRanking();
+        if (abbText != null)
+        {
+            var tiempos = new List<ResultadoNivel>();
+            GameFlowData.arbolTiempos.RecorridoInOrder(tiempos);
+            Mostrar(abbText, tiempos, true);
+        }
+        if (quickSortText != null)
+        {
+            var puntajes = GameFlowData.resultadosSesion.ToArray();
+            QuickSortResultados.OrdenarPorPuntajeDesc(puntajes);
+            Mostrar(quickSortText, puntajes, false);
+        }
     }
 
-    private void MostrarMejoresTiempos()
+    private void Mostrar(TextMeshProUGUI columna, IList<ResultadoNivel> resultados, bool porTiempo)
     {
-        if (abbText == null)
-        {
-            return;
-        }
+        var texto = new StringBuilder(porTiempo ? "TIEMPOS" : "PUNTAJES");
+        if (resultados.Count == 0)
+            texto.Append("\nSin resultados.");
 
-        List<ResultadoNivel> mejoresTiempos = new List<ResultadoNivel>();
-        GameFlowData.arbolTiempos.RecorridoInOrder(mejoresTiempos);
-
-        if (mejoresTiempos.Count == 0)
-        {
-            abbText.text = "MEJORES TIEMPOS\nSin resultados.";
-            return;
-        }
-
-        string texto = "MEJORES TIEMPOS\n";
-
-        int limite = Mathf.Min(cantidadMaxima, mejoresTiempos.Count);
-
+        int limite = Mathf.Min(cantidadMaxima, resultados.Count);
         for (int i = 0; i < limite; i++)
         {
-            ResultadoNivel resultado = mejoresTiempos[i];
-
-            texto += (i + 1) + ") " +
-                     resultado.nombreJugador +
-                     " | " +
-                     resultado.tiempoCompletado.ToString("F2") +
-                     "s | " +
-                     resultado.puntaje +
-                     " pts\n";
+            var resultado = resultados[i];
+            texto.Append('\n').Append(i + 1).Append(". ").Append(resultado.nombreJugador).Append("   ");
+            if (porTiempo)
+                texto.Append(resultado.tiempoCompletado.ToString("F1")).Append(" s");
+            else
+                texto.Append(resultado.puntaje).Append(" pts");
         }
-
-        abbText.text = texto;
-    }
-
-    private void MostrarRanking()
-    {
-        if (quickSortText == null)
-        {
-            return;
-        }
-
-        if (GameFlowData.resultadosSesion.Count == 0)
-        {
-            quickSortText.text = "RANKING\nSin resultados.";
-            return;
-        }
-
-        ResultadoNivel[] ranking = GameFlowData.resultadosSesion.ToArray();
-        QuickSortResultados.OrdenarPorPuntajeDesc(ranking);
-
-        string texto = "RANKING\n";
-
-        int limite = Mathf.Min(cantidadMaxima, ranking.Length);
-
-        for (int i = 0; i < limite; i++)
-        {
-            ResultadoNivel resultado = ranking[i];
-
-            texto += (i + 1) + ") " +
-                     resultado.nombreJugador +
-                     " | " +
-                     resultado.puntaje +
-                     " pts | " +
-                     resultado.enemigosEliminados +
-                     " kills\n";
-        }
-
-        quickSortText.text = texto;
+        columna.richText = false;
+        columna.text = texto.ToString();
     }
 }
